@@ -3,6 +3,9 @@
 A basic regression model that estimates house prices, taken from raw data to a live web page.
 The model is simple on purpose, so the engineering around it is easy to see.
 
+**Live app:** https://mlops-house-price-qlyp.onrender.com (the first visit can take a minute, because
+the free plan sleeps when nobody is using it)
+
 ```mermaid
 flowchart LR
   subgraph laptop [Your laptop]

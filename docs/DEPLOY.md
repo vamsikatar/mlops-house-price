@@ -29,16 +29,18 @@ Watch the pipeline from the repository's **Actions** tab. The first run should f
 
 ## 3. Let Render download the image
 
-New images are usually private. On your GitHub profile, open **Packages > mlops-house-price >
-Package settings > Change visibility > Public**. GitHub doesn't let you undo this.
+Render needs the image to be public. It may already be: look for a **Public** label under
+**Packages > mlops-house-price** on your GitHub profile. If it says Private, open **Package settings >
+Change visibility > Public**. GitHub doesn't let you undo this.
 
 ## 4. Create the Render service
 
-1. In Render choose **New > Web Service > Existing Image**.
+1. In Render choose **New > Web Service > Existing Image**. Don't pick your repository: the trained
+   model isn't in git, so Render's own build would fail, and it would skip the quality gate.
 2. Enter the image URL, using your lowercase username and the full commit ID from
    `git rev-parse HEAD`:
    `ghcr.io/<username>/mlops-house-price:<commit>`
-3. Pick the **Free** plan.
+3. Pick the **Free** plan. Render preselects a paid one.
 4. Under **Advanced**, set the health check path to `/health`.
 5. Deploy, then open the `https://….onrender.com` address it gives you.
 
@@ -68,6 +70,7 @@ All four jobs should go green. From now on, every push to `main` that passes is 
 ## Good to know
 
 - Free Render apps sleep after 15 minutes without visitors. The next visit takes about a minute.
+- If the pipeline fails with `denied` while pushing the image, try **Re-run failed jobs** first.
 - To roll back, deploy an older image tag from the Render dashboard.
 - Keep the repository name once Render is set up. Render only accepts new tags of the same image.
 
