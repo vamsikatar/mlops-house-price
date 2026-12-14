@@ -1,0 +1,38 @@
+[project]
+name = "house-price"
+version = "0.1.0"
+description = "A tiny regression model taken through the full MLOps lifecycle"
+requires-python = ">=3.13,<3.14"
+# What the live API needs. Kept small because it all ships in the container.
+dependencies = [
+    "fastapi",
+    "uvicorn",
+    "pandas",
+    "scikit-learn",
+    "joblib",
+    "prometheus-client",
+]
+
+[dependency-groups]
+# Only needed while training: never shipped to production.
+train = ["mlflow"]
+dev = ["pytest", "httpx", "ruff"]
+
+[tool.uv]
+default-groups = ["train", "dev"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/house_price"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B"]

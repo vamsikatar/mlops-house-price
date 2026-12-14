@@ -1,0 +1,100 @@
+# test -> train + quality gate -> build + try the container -> deploy + verify
+# Each job needs the one before it, so a failure anywhere keeps the live version untouched.
+name: CI/CD
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:  # a "Run workflow" button, e.g. to retrain by hand
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-cd-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  GIT_SHA: ${{ github.sha }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv sync --frozen
+      - run: make test
+
+  train:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv sync --frozen
+      - run: make train
+      - name: Quality gate
+        run: make gate
+      - uses: actions/upload-artifact@v7
+        with:
+          name: model
+          path: models/
+          if-no-files-found: error
+
+  build:
+    needs: train
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.name.outputs.image }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: model
+          path: models/
+      - id: name
+        name: Choose the image name (registry names must be lowercase)
+        run: echo "image=ghcr.io/${GITHUB_REPOSITORY,,}:${GIT_SHA}" >> "$GITHUB_OUTPUT"
+      - name: Build
+        run: docker build --build-arg GIT_SHA -t "$IMAGE" .
+        env:
+          IMAGE: ${{ steps.name.outputs.image }}
+      - name: Run the container and try it
+        run: |
+          docker run -d --name app -p 8000:8000 "$IMAGE"
+          scripts/smoke_test.sh http://127.0.0.1:8000 "$GIT_SHA" || { docker logs app; exit 1; }
+        env:
+          IMAGE: ${{ steps.name.outputs.image }}
+      - name: Push to the container registry
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE"
+        env:
+          IMAGE: ${{ steps.name.outputs.image }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  deploy:
+    needs: build
+    # Skipped until you set the APP_URL variable (see docs/DEPLOY.md).
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.APP_URL != ''
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: ${{ vars.APP_URL }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Tell Render to run the new image
+        run: curl -fsS -o /dev/null --get "$DEPLOY_HOOK" --data-urlencode "imgURL=$IMAGE"
+        env:
+          DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+          IMAGE: ${{ needs.build.outputs.image }}
+      - name: Wait until the new version is live and working
+        run: scripts/smoke_test.sh "$APP_URL" "$GIT_SHA" 600
+        env:
+          APP_URL: ${{ vars.APP_URL }}

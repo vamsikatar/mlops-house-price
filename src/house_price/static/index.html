@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>House price estimate</title>
+<style>
+  :root { --ink:#16302b; --soft:#56706a; --line:#cddbd5; --ground:#eef4f1; --panel:#fff; --accent:#0b6e4f; --bad:#a3291c; }
+  @media (prefers-color-scheme: dark) {
+    :root { --ink:#e6f0ec; --soft:#9bb3ac; --line:#2f4740; --ground:#101b18; --panel:#182723; --accent:#5cc79f; --bad:#ff9b8c; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; background:var(--ground); color:var(--ink); font:16px/1.5 system-ui,sans-serif; display:grid; place-items:center; padding:24px 16px; }
+  main { width:100%; max-width:820px; background:var(--panel); border:1px solid var(--line); border-radius:12px; display:grid; grid-template-columns:1.2fr 1fr; overflow:hidden; }
+  form, .result { padding:32px; }
+  .result { border-left:1px solid var(--line); display:flex; flex-direction:column; }
+  h1 { font-size:1.4rem; line-height:1.25; margin:0 0 24px; }
+  .field { margin-bottom:20px; }
+  .field div { display:flex; justify-content:space-between; gap:12px; }
+  output { font-weight:600; font-variant-numeric:tabular-nums; }
+  input { width:100%; accent-color:var(--accent); margin:6px 0 0; height:24px; }
+  input:focus-visible { outline:2px solid var(--accent); outline-offset:3px; border-radius:4px; }
+  .label, .note { color:var(--soft); }
+  .price { font-size:clamp(2.2rem,7vw,3rem); font-weight:700; letter-spacing:-.02em; line-height:1.1; margin:4px 0 8px; font-variant-numeric:tabular-nums; }
+  .error { color:var(--bad); }
+  .note { font-size:.875rem; margin:auto 0 0; padding-top:24px; overflow-wrap:anywhere; }
+  @media (max-width:680px) {
+    main { grid-template-columns:1fr; }
+    form, .result { padding:24px; }
+    .result { border-left:0; border-bottom:1px solid var(--line); order:-1; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <form id="form">
+    <h1>What would this house sell for?</h1>
+    <div class="field"><div><label for="area_sqft">Floor area</label><output id="area_sqft_out"></output></div>
+      <input type="range" id="area_sqft" min="400" max="4000" step="50" value="1800" data-unit=" sq ft"></div>
+    <div class="field"><div><label for="bedrooms">Bedrooms</label><output id="bedrooms_out"></output></div>
+      <input type="range" id="bedrooms" min="1" max="6" value="3"></div>
+    <div class="field"><div><label for="bathrooms">Bathrooms</label><output id="bathrooms_out"></output></div>
+      <input type="range" id="bathrooms" min="1" max="4" value="2"></div>
+    <div class="field"><div><label for="age_years">Age</label><output id="age_years_out"></output></div>
+      <input type="range" id="age_years" min="0" max="80" value="20" data-unit=" years"></div>
+    <div class="field"><div><label for="distance_km">Distance to city centre</label><output id="distance_km_out"></output></div>
+      <input type="range" id="distance_km" min="0" max="40" step="0.5" value="8" data-unit=" km"></div>
+  </form>
+  <section class="result" aria-live="polite">
+    <span class="label">Estimated price</span>
+    <div class="price" id="price">…</div>
+    <div id="message"></div>
+    <p class="note">Demo model trained on invented data, so don't use it for a real sale.<br><span id="version"></span></p>
+  </section>
+</main>
+<script>
+  const $ = id => document.getElementById(id);
+  const inputs = [...document.querySelectorAll('input')];
+  const money = n => '$' + n.toLocaleString('en-US');
+  let timer, latest = 0;
+
+  function showValues() {
+    for (const i of inputs) $(i.id + '_out').textContent = Number(i.value).toLocaleString('en-US') + (i.dataset.unit || '');
+  }
+
+  async function estimate() {
+    const mine = ++latest;  // ignore replies that arrive after a newer request
+    try {
+      const response = await fetch('/predict', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(Object.fromEntries(inputs.map(i => [i.id, Number(i.value)]))),
+      });
+      if (!response.ok) throw new Error(response.status);
+      const result = await response.json();
+      if (mine !== latest) return;
+      $('price').textContent = money(result.price);
+      $('message').className = '';
+      $('message').textContent = 'Estimates are off by ' + money(result.typical_error) + ' on average.';
+      $('version').textContent = 'Model version: ' + result.model_version.slice(0, 7);
+    } catch {
+      if (mine !== latest) return;
+      $('price').textContent = '–';
+      $('message').className = 'error';
+      $('message').textContent = 'Could not get an estimate. Move a slider to try again.';
+    }
+  }
+
+  $('form').addEventListener('submit', e => e.preventDefault());
+  $('form').addEventListener('input', () => { showValues(); clearTimeout(timer); timer = setTimeout(estimate, 200); });
+  showValues();
+  estimate();
+</script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "house-price",
+      "runtimeExecutable": "uv",
+      "runtimeArgs": ["run", "uvicorn", "house_price.api:app", "--port", "8000"],
+      "port": 8000
+    }
+  ]
+}
