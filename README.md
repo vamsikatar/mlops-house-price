@@ -42,6 +42,7 @@ Open http://127.0.0.1:8000 for the page, or http://127.0.0.1:8000/docs to try th
 
 ## Where to go next
 
+- [The handbook (PDF)](docs/House-Price-Handbook.pdf): the whole project explained from zero, as a story
 - [docs/GUIDE.md](docs/GUIDE.md): how each stage works and why it exists, with exercises
 - [docs/DEPLOY.md](docs/DEPLOY.md): put it on GitHub and make it live
 
